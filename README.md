@@ -1,7 +1,7 @@
 # Detecting SMS Scam Intent with a Rule-Based Intent Parser, Naive Bayes and k-NN
 
-**Authors:** Lady Jean Geverola · Hermes Benjs Monta
-**Degree Program:** Bachelor of Science in Data Science
+**Authors:** Lady Jean Geverola · Hermes Benjs Monta  
+**Degree Program:** Bachelor of Science in Data Science  
 **University:** University of the Philippines Mindanao
 
 A lightweight, explainable system that flags scam (spam) intent in short SMS messages. It is framed as a **warning label** shown to the reader, not a filter that deletes messages. It combines:
