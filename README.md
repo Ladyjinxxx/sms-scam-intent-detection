@@ -15,7 +15,7 @@ We compare Bag-of-Words (BoW) features with **hybrid** features (BoW + parser ou
 
 ## Repository Structure
 
-```
+```text
 .
 ├── README.md
 ├── SMS_Spam_Detection_Final.ipynb      # all code, tests and outputs
@@ -52,11 +52,11 @@ Source: SMS Spam Collection (Almeida et al., 2011), Kaggle version (5,572 messag
 
 - **50 split rows fixed** (45 ham, 5 spam): commas inside messages pushed text into the "Unnamed" columns; fragments were rejoined.
 - **Two-pass deduplication:** pass 1 on normalized text (403 exact duplicates; 437 after normalization) gives 5,135 messages (4,515 ham, 620 spam). Pass 2 (identical once digits, punctuation and spaces are removed) removes 50 more (35 spam, 15 ham), giving **5,085 unique messages (4,500 ham, 585 spam)**.
-- No identical message has conflicting labels.
+- No identical message has conflicting labels. Removing near-duplicate scam templates before splitting prevents the same template from appearing in both training and test sets.
 
 ### 2. Split and evaluation protocol
 - Stratified **85/15** train/test split, `SEED = 42`: **4,322 train (497 spam)**, **763 test (88 spam)**.
-- Tuning with **stratified 5-fold CV** on the training set (folds of 864–865 messages, 99–100 spam each). The vocabulary is rebuilt inside every fold. Selection metric: mean spam F1.
+- Tuning with **stratified 5-fold CV** on the training set (folds of 864–865 messages, 99–100 spam each). The vocabulary is rebuilt inside every fold to prevent data leakage. Selection metric: mean spam F1.
 - The test set is used **once**, after retraining the chosen settings on all training data (enforced in code).
 
 ### 3. Rule-based intent parser (reads the raw message)
@@ -75,9 +75,9 @@ Combination rules: **R1** ACTION within 6 words of a CHANNEL · **R2** REWARD + 
 Lowercase → placeholder tokens (`urltoken`, `phonetoken`, `moneytoken`, `numtoken`) → remove apostrophes → keep `!` as a token → drop other punctuation → optional removal of a 34-word custom stopword list (spam-signal words like *you, your, now, free, call, txt* are kept). The vocabulary comes from training data only and drops words seen fewer than twice.
 
 ### 5. Models (NumPy only)
-- **Multinomial Naive Bayes** with Laplace smoothing α and log-probabilities (McCallum & Nigam, 1998). Hybrid = parser pseudo-tokens appended to the tokens.
-- **k-NN** with Euclidean or cosine distance and majority voting, k ∈ {1, 3, 5, 7, 9}. Hybrid = word counts + *w* × 12 parser flags, *w* ∈ {1, 2, 3}.
-- **Baselines:** majority (always ham), keyword (≥ N of 25 keywords, N ∈ {1, 2, 3}), rules only (R1 or R2 or R3 fires).
+- **Multinomial Naive Bayes** with Laplace smoothing $\alpha$ and log-probabilities (McCallum & Nigam, 1998). Hybrid = parser pseudo-tokens appended to the tokens.
+- **k-NN** with Euclidean or cosine distance and majority voting, $k \in \{1, 3, 5, 7, 9\}$. Hybrid = word counts + $w \times 12$ parser flags, $w \in \{1, 2, 3\}$.
+- **Baselines:** majority (always ham), keyword ($\ge N$ of 25 keywords, $N \in \{1, 2, 3\}$), rules only (R1 or R2 or R3 fires).
 - **Verification:** all **50/50 automated checks passed**. Our Naive Bayes gives predictions identical to scikit-learn's `MultinomialNB`, and our k-NN agrees with `KNeighborsClassifier` on 100% of validation messages (Euclidean and cosine).
 
 ---
@@ -111,23 +111,33 @@ Lowercase → placeholder tokens (`urltoken`, `phonetoken`, `moneytoken`, `numto
 | R2 | 0.1 | 60.6 |
 | R3 | 1.5 | 33.6 |
 
+![Parser Flag Firing Rates by Class](results/figures/fig1_parser_flags_by_class.png)
+
+**Interpretation:** Contact channels (`PHONE`, `SHORTCODE`, `URL`) and combination rules (`R1`, `R2`) fire almost exclusively on spam ($\le 0.2\%$ in ham vs. $60.6\%\text{--}79.5\%$ in spam), providing high-precision structural signals. In contrast, `THREAT` rarely fires ($1.8\%$ in spam) because the 2011 corpus predates modern account-suspension phishing.
+
 ### 5-fold cross-validation (best setting per family; mean over 5 folds)
 
 | Model | Features | Best setting | Precision | Recall | F1 ± std | Accuracy |
 |---|---|---|---|---|---|---|
-| Naive Bayes | Hybrid, stopwords kept | α = 0.1 | 0.948 | 0.946 | 0.947 ± 0.014 | 0.988 |
-| Naive Bayes | BoW, stopwords kept | α = 0.5 | 0.950 | 0.944 | 0.946 ± 0.016 | 0.988 |
-| Naive Bayes | BoW | α = 1.0 | 0.935 | 0.946 | 0.940 ± 0.010 | 0.986 |
-| Naive Bayes (main) | Hybrid | α = 0.1 | 0.930 | 0.950 | 0.939 ± 0.008 | 0.986 |
-| k-NN cosine | Hybrid | k = 5, w = 2 | 0.944 | 0.903 | 0.923 ± 0.009 | 0.983 |
-| k-NN Euclidean | Hybrid | k = 5, w = 3 | 0.981 | 0.847 | 0.909 ± 0.024 | 0.981 |
-| k-NN cosine | BoW | k = 3 | 0.804 | 0.883 | 0.841 ± 0.016 | 0.962 |
+| Naive Bayes | Hybrid, stopwords kept | $\alpha = 0.1$ | 0.948 | 0.946 | 0.947 ± 0.014 | 0.988 |
+| Naive Bayes | BoW, stopwords kept | $\alpha = 0.5$ | 0.950 | 0.944 | 0.946 ± 0.016 | 0.988 |
+| Naive Bayes | BoW | $\alpha = 1.0$ | 0.935 | 0.946 | 0.940 ± 0.010 | 0.986 |
+| Naive Bayes (main) | Hybrid | $\alpha = 0.1$ | 0.930 | 0.950 | 0.939 ± 0.008 | 0.986 |
+| k-NN cosine | Hybrid | $k = 5, w = 2$ | 0.944 | 0.903 | 0.923 ± 0.009 | 0.983 |
+| k-NN Euclidean | Hybrid | $k = 5, w = 3$ | 0.981 | 0.847 | 0.909 ± 0.024 | 0.981 |
+| k-NN cosine | BoW | $k = 3$ | 0.804 | 0.883 | 0.841 ± 0.016 | 0.962 |
 | Rules only | Parser | – | 0.865 | 0.773 | 0.816 ± 0.022 | 0.960 |
-| k-NN Euclidean | BoW | k = 1 | 0.913 | 0.708 | 0.795 ± 0.027 | 0.958 |
-| Keyword | – | N = 2 | 0.909 | 0.421 | 0.574 ± 0.050 | 0.929 |
+| k-NN Euclidean | BoW | $k = 1$ | 0.913 | 0.708 | 0.795 ± 0.027 | 0.958 |
+| Keyword | – | $N = 2$ | 0.909 | 0.421 | 0.574 ± 0.050 | 0.929 |
 | Majority | – | – | 0.000 | 0.000 | 0.000 | 0.885 |
 
-**Does the parser help? (CV F1, BoW → Hybrid):** k-NN Euclidean 0.795 → 0.909 (**+0.114**) · k-NN cosine 0.841 → 0.923 (**+0.082**) · Naive Bayes 0.940 → 0.939 (**−0.001**).
+![Cross-Validation BoW vs Hybrid Comparison](results/figures/fig2_cv_bow_vs_hybrid.png)
+
+![Hyperparameter Tuning Curves](results/figures/fig3_tuning_curves.png)
+
+**Does the parser help? (CV F1, BoW → Hybrid):** k-NN Euclidean $0.795 \rightarrow 0.909$ (**+0.114**) · k-NN cosine $0.841 \rightarrow 0.923$ (**+0.082**) · Naive Bayes $0.940 \rightarrow 0.939$ (**−0.001**).
+
+**Tuning & integration behavior:** Adding weighted parser flags gives k-NN dense structural coordinates, substantially reducing false positives and lifting k-NN F1 by 8–11 points. Naive Bayes already captures channel and currency patterns via preprocessing placeholders (`urltoken`, `phonetoken`, `moneytoken`), so its CV F1 remains steady around 0.94 while favoring lighter smoothing ($\alpha = 0.1$) in hybrid mode. Keeping all words (no stopword removal) slightly improves Naive Bayes CV F1 by retaining subtle function-word cues.
 
 ### Held-out test set (763 messages, 88 spam)
 
@@ -146,6 +156,20 @@ Lowercase → placeholder tokens (`urltoken`, `phonetoken`, `moneytoken`, `numto
 | Majority | – | 0.000 | 0.000 | 0.000 | 0 | 88 | – |
 
 FP = ham flagged as spam; FN = spam missed. Timings come from one free Colab CPU session and vary between runs.
+
+![Held-Out Test F1 Across All Models](results/figures/fig4_test_f1_all_models.png)
+
+![Test Set Confusion Matrices](results/figures/fig5_confusion_matrices.png)
+
+![Naive Bayes Precision-Recall Trade-off](results/figures/fig6_nb_precision_recall.png)
+
+**Test set analysis:** On unseen data, hybrid Naive Bayes improves over BoW-only Naive Bayes from 0.880 to **0.923** (+0.043 F1) by cutting false positives from 15 to 10 and false negatives from 7 to 4 (catching 84 of 88 test scams). Because the system operates as a user-facing warning label rather than an auto-delete filter, Naive Bayes's higher recall (0.955) and ~200× faster inference (~0.004 ms/msg) make it more suitable than k-NN's slightly higher precision.
+
+### Model explainability & top spam tokens
+
+![Top 20 Naive Bayes Spam Tokens by Log-Odds](results/figures/fig7_nb_top_tokens.png)
+
+**Explainability insights:** Every verdict can be audited directly. Naive Bayes decisions are driven by transparent log-odds weights—led by normalized channel and currency tokens (`phonetoken`, `moneytoken`, `urltoken`) alongside classic scam terms (`claim`, `prize`, `won`, `awarded`)—while k-NN surfaces the nearest historical training messages and the parser lists the exact slots and rules (`R1`–`R3`) that triggered.
 
 ### Qualitative edge-case evaluation (13 hand-written probes)
 
@@ -199,6 +223,10 @@ Every phase ends with `PASS:` checks and the notebook stops if one fails. The fi
 - Parser word lists were written for 2011-era spam. Main errors are scams with no channel and legitimate messages that mention money.
 - Edge cases are qualitative and author-written.
 - Suggested parser improvements: add "verify" to the ACTION list, match URLs written with spaces, and add patterns for social-engineering scams with no channel.
+
+## AI-Use Statement
+
+We used Claude (Anthropic) to help write the notebook code and to check the grammar and consistency of the results write-up from the outputs of our own Colab runs. All reported numbers come from those runs.
 
 ## References
 
