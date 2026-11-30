@@ -224,10 +224,6 @@ Every phase ends with `PASS:` checks and the notebook stops if one fails. The fi
 - Edge cases are qualitative and author-written.
 - Suggested parser improvements: add "verify" to the ACTION list, match URLs written with spaces, and add patterns for social-engineering scams with no channel.
 
-## AI-Use Statement
-
-We used Claude (Anthropic) to help write the notebook code and to check the grammar and consistency of the results write-up from the outputs of our own Colab runs. All reported numbers come from those runs.
-
 ## References
 
 - Almeida, T. A., Gómez Hidalgo, J. M., & Yamakami, A. (2011). Contributions to the study of SMS spam filtering: New collection and results. *Proceedings of the 11th ACM Symposium on Document Engineering*, 259–262.
